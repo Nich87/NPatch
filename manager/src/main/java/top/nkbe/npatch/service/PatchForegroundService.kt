@@ -16,16 +16,26 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.launch
 import top.nkbe.npatch.R
+import top.nkbe.npatch.lspApp
 import top.nkbe.npatch.ui.activity.MainActivity
 
 class PatchForegroundService : Service() {
+
+    private var progressJob: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createNotificationChannel(this)
-        val notification = buildNotification(this, progressText)
+        val initial = status.value
+        val notification = buildNotification(this, initial)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
@@ -35,22 +45,45 @@ class PatchForegroundService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        progressJob?.cancel()
         running = true
         if (stopRequested) {
             running = false
             stopSelf()
+        } else {
+            progressJob = lspApp.globalScope.launch(Dispatchers.Main.immediate) {
+                publishProgress(initial)
+            }
         }
         return START_NOT_STICKY
     }
 
+    private suspend fun publishProgress(initial: Status) {
+        // 通知の頻度制限を避け、待機中に届いた進捗は最新の1件だけ送る。
+        delay(UPDATE_INTERVAL_MS)
+        status.dropWhile { it == initial }.collect { update ->
+            if (stopRequested || !canPostNotifications(this)) return@collect
+            runCatching {
+                NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, buildNotification(this, update))
+            }
+            delay(UPDATE_INTERVAL_MS)
+        }
+    }
+
     override fun onDestroy() {
+        progressJob?.cancel()
         running = false
         super.onDestroy()
     }
 
+    data class Progress(val value: Int, val max: Int, val shortText: String)
+
+    private data class Status(val text: String, val progress: Progress? = null)
+
     companion object {
         private const val CHANNEL_ID = "patch_progress"
         private const val NOTIFICATION_ID = 1001
+        private const val UPDATE_INTERVAL_MS = 300L
         private const val COMPLETION_CHANNEL_ID = "patch_completion"
         private const val COMPLETION_NOTIFICATION_ID = 1002
 
@@ -63,11 +96,10 @@ class PatchForegroundService : Service() {
         @Volatile
         private var stopRequested = false
 
-        @Volatile
-        private var progressText = ""
+        private val status = MutableStateFlow(Status(""))
 
-        fun start(context: Context, progress: String) {
-            progressText = progress
+        fun start(context: Context, text: String) {
+            status.value = Status(text)
             stopRequested = false
             runCatching {
                 NotificationManagerCompat.from(context).cancel(COMPLETION_NOTIFICATION_ID)
@@ -78,19 +110,13 @@ class PatchForegroundService : Service() {
             }
         }
 
-        fun updateProgress(context: Context, progress: String) {
-            progressText = progress
-            if (!running || !canPostNotifications(context)) return
-            createNotificationChannel(context)
-            runCatching {
-                NotificationManagerCompat.from(context)
-                    .notify(NOTIFICATION_ID, buildNotification(context, progress))
-            }
+        fun updateProgress(text: String, progress: Progress? = null) {
+            if (!stopRequested) status.value = Status(text, progress)
         }
 
         fun stop(context: Context) {
             stopRequested = true
-            progressText = ""
+            status.value = Status("")
             runCatching {
                 if (running) {
                     running = false
@@ -174,7 +200,7 @@ class PatchForegroundService : Service() {
             )
         }
 
-        private fun buildNotification(context: Context, progress: String): Notification {
+        private fun buildNotification(context: Context, status: Status): Notification {
             val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
                 ?: Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val contentIntent = PendingIntent.getActivity(
@@ -183,20 +209,33 @@ class PatchForegroundService : Service() {
                 launchIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            return NotificationCompat.Builder(context, CHANNEL_ID)
+            val progress = status.progress
+            val builder = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_launcher_monochrome)
                 .setContentTitle(context.getString(R.string.patch_notification_title))
                 .setContentText(
-                    progress.ifEmpty { context.getString(R.string.patch_notification_text) },
+                    status.text.ifEmpty { context.getString(R.string.patch_notification_text) },
                 )
                 .setContentIntent(contentIntent)
+                .setCategory(NotificationCompat.CATEGORY_PROGRESS)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .setOngoing(true)
                 .setSilent(true)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
-                .build()
+                .setProgress(progress?.max ?: 0, progress?.value ?: 0, progress == null)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                val style = NotificationCompat.ProgressStyle()
+                    .setProgressIndeterminate(progress == null)
+                if (progress != null) {
+                    style.addProgressSegment(NotificationCompat.ProgressStyle.Segment(progress.max))
+                        .setProgress(progress.value)
+                    builder.setShortCriticalText(progress.shortText)
+                }
+                builder.setStyle(style).setRequestPromotedOngoing(true)
+            }
+            return builder.build()
         }
     }
 }
