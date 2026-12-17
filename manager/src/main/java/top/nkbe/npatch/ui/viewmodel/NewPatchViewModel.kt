@@ -249,7 +249,7 @@ class NewPatchViewModel : ViewModel() {
         val text = if (detail.isEmpty()) stage else "$stage $detail"
         if (text == currentStage) return
         currentStage = text
-        PatchForegroundService.updateProgress(lspApp, text, progress)
+        PatchForegroundService.updateProgress(text, progress)
     }
 
     /** [MAX_LOG_LINES] を超えた分は古い行から捨てる。 */
@@ -589,7 +589,7 @@ class NewPatchViewModel : ViewModel() {
         }
         patchState = PatchState.CANCELLING
         logger.i("[Patch] Aborting patch, cleaning up...")
-        PatchForegroundService.updateProgress(lspApp, lspApp.getString(R.string.patch_cancelling))
+        PatchForegroundService.updateProgress(lspApp.getString(R.string.patch_cancelling))
         lspApp.globalScope.launch {
             abortPatch(job)
             patchState = PatchState.CANCELLED

@@ -16,16 +16,26 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.launch
 import top.nkbe.npatch.R
+import top.nkbe.npatch.lspApp
 import top.nkbe.npatch.ui.activity.MainActivity
 
 class PatchForegroundService : Service() {
+
+    private var progressJob: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createNotificationChannel(this)
-        val notification = buildNotification(this, status)
+        val initial = status.value
+        val notification = buildNotification(this, initial)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
@@ -35,15 +45,33 @@ class PatchForegroundService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        progressJob?.cancel()
         running = true
         if (stopRequested) {
             running = false
             stopSelf()
+        } else {
+            progressJob = lspApp.globalScope.launch(Dispatchers.Main.immediate) {
+                publishProgress(initial)
+            }
         }
         return START_NOT_STICKY
     }
 
+    private suspend fun publishProgress(initial: Status) {
+        // 通知の頻度制限を避け、待機中に届いた進捗は最新の1件だけ送る。
+        delay(UPDATE_INTERVAL_MS)
+        status.dropWhile { it == initial }.collect { update ->
+            if (stopRequested || !canPostNotifications(this)) return@collect
+            runCatching {
+                NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, buildNotification(this, update))
+            }
+            delay(UPDATE_INTERVAL_MS)
+        }
+    }
+
     override fun onDestroy() {
+        progressJob?.cancel()
         running = false
         super.onDestroy()
     }
@@ -55,6 +83,7 @@ class PatchForegroundService : Service() {
     companion object {
         private const val CHANNEL_ID = "patch_progress"
         private const val NOTIFICATION_ID = 1001
+        private const val UPDATE_INTERVAL_MS = 300L
         private const val COMPLETION_CHANNEL_ID = "patch_completion"
         private const val COMPLETION_NOTIFICATION_ID = 1002
 
@@ -67,11 +96,10 @@ class PatchForegroundService : Service() {
         @Volatile
         private var stopRequested = false
 
-        @Volatile
-        private var status = Status("")
+        private val status = MutableStateFlow(Status(""))
 
         fun start(context: Context, text: String) {
-            status = Status(text)
+            status.value = Status(text)
             stopRequested = false
             runCatching {
                 NotificationManagerCompat.from(context).cancel(COMPLETION_NOTIFICATION_ID)
@@ -82,20 +110,13 @@ class PatchForegroundService : Service() {
             }
         }
 
-        fun updateProgress(context: Context, text: String, progress: Progress? = null) {
-            val update = Status(text, progress)
-            status = update
-            if (!running || !canPostNotifications(context)) return
-            createNotificationChannel(context)
-            runCatching {
-                NotificationManagerCompat.from(context)
-                    .notify(NOTIFICATION_ID, buildNotification(context, update))
-            }
+        fun updateProgress(text: String, progress: Progress? = null) {
+            if (!stopRequested) status.value = Status(text, progress)
         }
 
         fun stop(context: Context) {
             stopRequested = true
-            status = Status("")
+            status.value = Status("")
             runCatching {
                 if (running) {
                     running = false
