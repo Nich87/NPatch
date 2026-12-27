@@ -48,7 +48,7 @@ object OriginalBillingIdentity {
             if (certificateHex.length !in 128..32768 || certificateHex.length % 2 != 0) return null
             val config = patchConfig(metadata) ?: return null
             if (!config.optBoolean("useMicroG") || config.optString("originalSignature") != certificateHex) return null
-            val gmsPackage = "${config.optString("microgVendor", "app.revanced")}.android.gms"
+            val gmsPackage = "${config.optString("microgVendor", "app.morphe")}.android.gms"
             val originalPackage = originalPackageName(metadata, packageName) ?: return null
             if (metadata.getString("$gmsPackage.SPOOFED_PACKAGE_NAME") != originalPackage) return null
             val cert = certificateHex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
@@ -108,7 +108,7 @@ object OriginalBillingIdentity {
         if (originalPackage.isNotBlank()) return originalPackage
         // Older patches recorded the original name only in the MicroG metadata.
         if (config.optBoolean("useMicroG")) {
-            val gmsPackage = "${config.optString("microgVendor", "app.revanced")}.android.gms"
+            val gmsPackage = "${config.optString("microgVendor", "app.morphe")}.android.gms"
             return metadata.getString("$gmsPackage.SPOOFED_PACKAGE_NAME")?.takeIf { it.isNotBlank() }
         }
         return installedPackage

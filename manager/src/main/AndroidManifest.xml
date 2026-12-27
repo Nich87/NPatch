@@ -31,9 +31,9 @@
         android:supportsRtl="true"
         android:largeHeap="true"
         android:theme="@style/Theme.Material3.DayNight.NoActionBar">
-        <meta-data android:name="app.revanced.android.gms.SPOOFED_PACKAGE_NAME"
+        <meta-data android:name="${basePackageName}.android.gms.SPOOFED_PACKAGE_NAME"
             android:value="com.android.vending" />
-        <meta-data android:name="app.revanced.android.gms.SPOOFED_PACKAGE_SIGNATURE"
+        <meta-data android:name="${basePackageName}.android.gms.SPOOFED_PACKAGE_SIGNATURE"
             android:value="38918a453d07199354f8b19af05ec6562ced5788" />
 
         <service android:name="com.android.vending.billing.InAppBillingService"
