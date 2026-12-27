@@ -120,8 +120,8 @@ public class NPatch {
     @Parameter(names = {"--useMicroG"}, description = "Redirect GMS calls to community MicroG")
     private boolean useMicroG = false;
 
-    @Parameter(names = {"--microgVendor"}, description = "MicroG-RE vendor group id. Injects <vendor>.android.gms.SPOOFED_PACKAGE_SIGNATURE / SPOOFED_PACKAGE_NAME / <vendor>.MICROG_PACKAGE_NAME meta-data. Default: app.revanced")
-    private String microgVendor = "app.revanced";
+    @Parameter(names = {"--microgVendor"}, description = "MicroG-RE vendor group id. Injects <vendor>.android.gms.SPOOFED_PACKAGE_SIGNATURE / SPOOFED_PACKAGE_NAME / <vendor>.MICROG_PACKAGE_NAME meta-data. Default: app.morphe")
+    private String microgVendor = "app.morphe";
 
     @Parameter(names = {"--microgSignatureHash"}, description = "Hash algorithm for the SPOOFED_PACKAGE_SIGNATURE value: sha1 or sha256. Default: sha1")
     private String microgSignatureHash = "sha1";
