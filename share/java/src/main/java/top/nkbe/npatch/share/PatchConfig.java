@@ -57,7 +57,7 @@ public class PatchConfig {
         this.usesCleartextTraffic = usesCleartextTraffic;
         this.overrideTargetSdk = overrideTargetSdk;
         this.overrideTargetSdkValue = overrideTargetSdkValue;
-        this.microgVendor = (microgVendor != null && !microgVendor.isEmpty()) ? microgVendor : "app.revanced";
+        this.microgVendor = (microgVendor != null && !microgVendor.isEmpty()) ? microgVendor : "app.morphe";
 
         this.lspConfig = LSPConfig.instance;
     }
@@ -138,7 +138,7 @@ public class PatchConfig {
         this(useManager, debuggable, overrideVersionCode, overrideVersionCodeValue,
                 sigBypassLevel, originalSignature, appComponentFactory, injectProvider,
                 outputLog, newPackage, useMicroG, hideLibs, usesCleartextTraffic,
-                overrideTargetSdk, overrideTargetSdkValue, "app.revanced");
+                overrideTargetSdk, overrideTargetSdkValue, "app.morphe");
     }
 
     public PatchConfig(

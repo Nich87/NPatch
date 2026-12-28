@@ -84,7 +84,7 @@
     <string name="patch_override_version_code_desc">パッチを適用するアプリのバージョンコードをカスタム値に上書きします。既定値は最大値の 2147483647 です。\nパッケージ名と署名証明書が一致し、かつこの値が既存のインストール版のバージョンコード以上である場合、Play ストアの更新検出を回避でき、既存のアプリへの上書きインストールも可能になります。アプリが通常時に認識するバージョンコードには影響は与えません。</string>
     <string name="patch_custom_version_code">カスタムバージョンコード</string>
     <string name="patch_use_microg">MicroG対応を強制的に有効化</string>
-    <string name="patch_use_microg_desc">GMSへのリクエストを、ReVanced GmsCoreなどのコミュニティ版MicroGに転送します。YouTubeなどのGoogleアプリ向けの設定です。対応するMicroGサービスを別途インストールする必要があります。</string>
+    <string name="patch_use_microg_desc">GMSへのリクエストを、Morphe MicroGなどのコミュニティ版MicroGに転送します。YouTubeなどのGoogleアプリ向けの設定です。対応するMicroGサービスを別途インストールする必要があります。</string>
     <string name="patch_hide_libs">環境チェックを緩和</string>
     <string name="patch_hide_libs_desc">基本的な実行環境チェックを行うアプリ向けに、ARTや一部のシステムライブラリが見える範囲を調整します。</string>
     <string name="patch_start">パッチを開始</string>
@@ -189,7 +189,8 @@
     <string name="shizuku">Shizuku</string>
     <string name="shizuku_request">権限をリクエスト</string>
     <string name="patch_microg_vendor">MicroG ベンダー</string>
-    <string name="patch_microg_vendor_desc">GMS署名偽装に使用するMicroG-REプロバイダーを選択します</string>
+    <string name="patch_microg_vendor_desc">GMS署名偽装に使用するMorphe MicroG / MicroG-REプロバイダーを選択します</string>
+    <string name="patch_microg_vendor_morphe">Morphe MicroG (app.morphe)</string>
     <string name="patch_microg_vendor_revanced">ReVanced GmsCore (app.revanced)</string>
     <string name="patch_microg_vendor_microg">MicroG (com.google.android.gms)</string>
     <string name="patch_microg_vendor_custom">カスタム</string>
@@ -205,6 +206,13 @@
     <string name="knot_installed_version">インストール済み: v%1$s</string>
     <string name="knot_not_installed">未インストール</string>
     <string name="knot_installed">インストール済み</string>
+    <string name="knot_update_available">Knot v%1$s に更新できます</string>
+    <string name="knot_update_notification_summary">現在のバージョン：v%1$s。タップして Knot のリリース一覧を開きます。</string>
+    <string name="knot_update_notification_channel">Knot のアップデート</string>
+    <string name="knot_update_background">Knot の更新を通知</string>
+    <string name="knot_update_background_summary">Knot がインストールされている間、約6時間ごとに確認し、新しいリリースがあれば通知します。プレリリース版は「プレリリース版を含める」の設定に従います。省電力のため Android が確認を遅らせる場合があります。</string>
+    <string name="knot_update_enable_notifications">Knot の更新通知を許可する</string>
+    <string name="knot_update_notifications_blocked">通知が許可されていません。タップして Android の設定で Knot の更新通知を許可してください。</string>
     <string name="storage_not_set_title">保存先フォルダが未設定です</string>
     <string name="storage_not_set_message">保存先フォルダ (URI) が設定されていません。パッチ前に設定してください。</string>
     <string name="go_to_settings">設定画面へ</string>

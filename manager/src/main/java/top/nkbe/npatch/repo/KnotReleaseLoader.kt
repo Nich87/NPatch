@@ -15,6 +15,7 @@ import java.io.IOException
 object KnotReleaseLoader {
 
     private const val TAG = "KnotReleaseLoader"
+    private const val PAGE_SIZE = 30
     private const val OWNER = "2b-zipper"
     private const val REPO = "Knot"
     private const val ALL_RELEASES_URL =
@@ -38,6 +39,15 @@ object KnotReleaseLoader {
         .header("Accept", "application/vnd.github+json")
         .header("User-Agent", "NPatch-Manager")
 
+    // Home と定期確認は同じ範囲を比較する。途中の失敗を「更新なし」として扱わない。
+    internal fun fetchPages(fetchPage: (Int) -> List<KnotRelease>): List<KnotRelease> = buildList {
+        for (page in 1..5) {
+            val releases = fetchPage(page)
+            addAll(releases)
+            if (releases.size < PAGE_SIZE) break
+        }
+    }
+
     /**
      * GitHub API から全リリースを取得し、[cachedReleases] にキャッシュする。
      * キャッシュが有効期限内 (30 分) の場合は API を叩かずにキャッシュを返す。
@@ -49,38 +59,26 @@ object KnotReleaseLoader {
             return Result.success(cachedReleases)
         }
         return withContext(Dispatchers.IO) {
-        try {
-            val client = buildClient()
-            val allReleases = mutableListOf<KnotRelease>()
-
-            // 最大 5 ページまで取得（GitHub API は 1 ページ 30 件がデフォルト）
-            for (page in 1..5) {
-                val request = commonHeaders(
-                    Request.Builder().url("$ALL_RELEASES_URL?page=$page&per_page=30")
-                ).build()
-
-                val response = client.newCall(request).execute()
-                if (!response.isSuccessful) {
-                    if (allReleases.isNotEmpty()) break
-                    val msg = "HTTP ${response.code}"
-                    return@withContext Result.failure(IOException(msg))
-                }
-
-                val body = response.body.string()
+            try {
+                val client = buildClient()
                 val type = object : TypeToken<List<KnotRelease>>() {}.type
-                val pageReleases: List<KnotRelease> = Gson().fromJson(body, type)
-
-                if (pageReleases.isEmpty()) break
-                allReleases.addAll(pageReleases)
+                val gson = Gson()
+                val releases = fetchPages { page ->
+                    val request = commonHeaders(
+                        Request.Builder().url("$ALL_RELEASES_URL?page=$page&per_page=$PAGE_SIZE")
+                    ).build()
+                    client.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+                        gson.fromJson<List<KnotRelease>>(response.body.string(), type).orEmpty()
+                    }
+                }
+                cachedReleases = releases
+                lastFetchTime = System.currentTimeMillis()
+                Result.success(releases)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to fetch all Knot releases", e)
+                Result.failure(e)
             }
-
-            cachedReleases = allReleases
-            lastFetchTime = System.currentTimeMillis()
-            Result.success(allReleases)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to fetch all Knot releases", e)
-            Result.failure(e)
-        }
         }
     }
 }

@@ -86,7 +86,7 @@
     <string name="patch_override_version_code_desc">Override the patched app\'s version code with a custom value, defaulting to the maximum 2147483647.\nWhen the package name and signing certificate match the installed app and this value is greater than or equal to the installed app\'s version code, this may prevent the Play Store from offering updates and allow installation over the existing copy. Generally does not affect the version code actually perceived by the application</string>
     <string name="patch_custom_version_code">Custom version code</string>
     <string name="patch_use_microg">Force enable MicroG support</string>
-    <string name="patch_use_microg_desc">Redirect GMS requests to the community version of MicroG (such as ReVanced GmsCore). Applicable to Google apps like YouTube, requires manually installing the corresponding MicroG service.</string>
+    <string name="patch_use_microg_desc">Redirect GMS requests to the community version of MicroG (such as Morphe MicroG). Applicable to Google apps like YouTube, requires manually installing the corresponding MicroG service.</string>
     <string name="patch_output_log_to_media">Output Log to Media Directory</string>
     <string name="patch_output_log_to_media_desc">Output the Xposed logs and framework startup logs of the module running to the Media directory.</string>
     <string name="patch_hide_libs">Exempt environment checks</string>
@@ -198,7 +198,8 @@
     <string name="shizuku">Shizuku</string>
     <string name="shizuku_request">Request permission</string>
     <string name="patch_microg_vendor">MicroG vendor</string>
-    <string name="patch_microg_vendor_desc">Select the MicroG-RE provider used for GMS signature spoofing</string>
+    <string name="patch_microg_vendor_desc">Select the Morphe MicroG / MicroG-RE provider used for GMS signature spoofing</string>
+    <string name="patch_microg_vendor_morphe">Morphe MicroG (app.morphe)</string>
     <string name="patch_microg_vendor_revanced">ReVanced GmsCore (app.revanced)</string>
     <string name="patch_microg_vendor_microg">MicroG (com.google.android.gms)</string>
     <string name="patch_microg_vendor_custom">Custom</string>
@@ -214,6 +215,13 @@
     <string name="knot_installed_version">Installed: v%1$s</string>
     <string name="knot_not_installed">Not installed</string>
     <string name="knot_installed">Installed</string>
+    <string name="knot_update_available">Knot v%1$s is available</string>
+    <string name="knot_update_notification_summary">Installed: v%1$s. Tap to open the Knot release list.</string>
+    <string name="knot_update_notification_channel">Knot updates</string>
+    <string name="knot_update_background">Notify about Knot updates</string>
+    <string name="knot_update_background_summary">Checks about every 6 hours while Knot is installed and notifies you when a new release is available. Pre-releases follow the \"Include Pre-releases\" setting. Android may delay checks to save battery.</string>
+    <string name="knot_update_enable_notifications">Allow Knot update notifications</string>
+    <string name="knot_update_notifications_blocked">Notifications are blocked. Tap to allow Knot update notifications in Android settings.</string>
     <string name="storage_not_set_title">Storage directory not set</string>
     <string name="storage_not_set_message">The storage directory is not set. Please set it before patching.</string>
     <string name="go_to_settings">Go to settings</string>

@@ -290,6 +290,7 @@ internal fun PatchModeSelection(
 }
 
 private val MICROG_VENDOR_PRESETS = listOf(
+    "app.morphe" to R.string.patch_microg_vendor_morphe,
     "app.revanced" to R.string.patch_microg_vendor_revanced,
     "com.google.android.gms" to R.string.patch_microg_vendor_microg,
 )

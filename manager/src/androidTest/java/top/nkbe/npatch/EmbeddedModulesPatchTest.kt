@@ -105,6 +105,7 @@ class EmbeddedModulesPatchTest {
             assertEquals("test.vendor", args[args.indexOf("--microgVendor") + 1])
             model.reset()
             assertTrue(model.useManager)
+            assertEquals("app.morphe", model.microgVendor)
             assertTrue(model.embeddedModules.isEmpty())
             assertNull(model.embeddedModuleError)
         } finally {
@@ -115,7 +116,7 @@ class EmbeddedModulesPatchTest {
 
     @Test fun managerArgumentsExcludePreviouslySelectedModules() {
         val config = PatchConfig(true, false, false, 1, 2, null, null,
-            false, true, "test.target", true, false, "app.revanced")
+            false, true, "test.target", true, false, "app.morphe")
         val args = Patcher.Options("test.target", config, emptyList(), listOf("module.apk")).configArgs()
         assertTrue(args.contains("--manager"))
         assertFalse(args.contains("-m"))
