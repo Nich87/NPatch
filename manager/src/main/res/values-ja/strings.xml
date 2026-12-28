@@ -84,7 +84,7 @@
     <string name="patch_override_version_code_desc">パッチを適用するアプリのバージョンコードをカスタム値に上書きします。既定値は最大値の 2147483647 です。\nパッケージ名と署名証明書が一致し、かつこの値が既存のインストール版のバージョンコード以上である場合、Play ストアの更新検出を回避でき、既存のアプリへの上書きインストールも可能になります。アプリが通常時に認識するバージョンコードには影響は与えません。</string>
     <string name="patch_custom_version_code">カスタムバージョンコード</string>
     <string name="patch_use_microg">MicroG対応を強制的に有効化</string>
-    <string name="patch_use_microg_desc">GMSへのリクエストを、ReVanced GmsCoreなどのコミュニティ版MicroGに転送します。YouTubeなどのGoogleアプリ向けの設定です。対応するMicroGサービスを別途インストールする必要があります。</string>
+    <string name="patch_use_microg_desc">GMSへのリクエストを、Morphe MicroGなどのコミュニティ版MicroGに転送します。YouTubeなどのGoogleアプリ向けの設定です。対応するMicroGサービスを別途インストールする必要があります。</string>
     <string name="patch_hide_libs">環境チェックを緩和</string>
     <string name="patch_hide_libs_desc">基本的な実行環境チェックを行うアプリ向けに、ARTや一部のシステムライブラリが見える範囲を調整します。</string>
     <string name="patch_start">パッチを開始</string>
@@ -189,7 +189,8 @@
     <string name="shizuku">Shizuku</string>
     <string name="shizuku_request">権限をリクエスト</string>
     <string name="patch_microg_vendor">MicroG ベンダー</string>
-    <string name="patch_microg_vendor_desc">GMS署名偽装に使用するMicroG-REプロバイダーを選択します</string>
+    <string name="patch_microg_vendor_desc">GMS署名偽装に使用するMorphe MicroG / MicroG-REプロバイダーを選択します</string>
+    <string name="patch_microg_vendor_morphe">Morphe MicroG (app.morphe)</string>
     <string name="patch_microg_vendor_revanced">ReVanced GmsCore (app.revanced)</string>
     <string name="patch_microg_vendor_microg">MicroG (com.google.android.gms)</string>
     <string name="patch_microg_vendor_custom">カスタム</string>

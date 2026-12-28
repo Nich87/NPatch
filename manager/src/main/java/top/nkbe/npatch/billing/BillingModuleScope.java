@@ -25,7 +25,7 @@ public final class BillingModuleScope {
         try {
             var config = new JSONObject(new String(Base64.decode(encoded, Base64.DEFAULT), StandardCharsets.UTF_8));
             return config.optBoolean("useManager", false) && config.optBoolean("useMicroG", false)
-                    && "app.revanced".equals(config.optString("microgVendor", "app.revanced"));
+                    && "app.morphe".equals(config.optString("microgVendor", "app.morphe"));
         } catch (JSONException | IllegalArgumentException e) {
             return false;
         }

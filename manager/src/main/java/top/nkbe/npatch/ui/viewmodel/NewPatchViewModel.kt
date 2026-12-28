@@ -158,7 +158,7 @@ class NewPatchViewModel : ViewModel() {
     var sigBypassLevel by mutableStateOf(2)
     var injectProvider by mutableStateOf(false)
     var useMicroG by mutableStateOf(true)
-    var microgVendor by mutableStateOf("app.revanced")
+    var microgVendor by mutableStateOf("app.morphe")
     var outputLog by mutableStateOf(true)
     var hideLibs by mutableStateOf(false)
     var embeddedModules by mutableStateOf<List<AppInfo>>(emptyList())
@@ -319,7 +319,7 @@ class NewPatchViewModel : ViewModel() {
         sigBypassLevel = 2
         injectProvider = false
         useMicroG = true
-        microgVendor = "app.revanced"
+        microgVendor = "app.morphe"
         outputLog = true
         hideLibs = false
         embeddedModules = emptyList()

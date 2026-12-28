@@ -133,6 +133,8 @@ class MicrogBillingRoutingTest {
 
     @Test fun builtinModuleRequiresBothManagerAndMicrogOptIns() {
         assertTrue(BillingModuleScope.isEligibleConfig(config("{\"useManager\":true,\"useMicroG\":true}")))
+        assertTrue(BillingModuleScope.isEligibleConfig(config("{\"useManager\":true,\"useMicroG\":true,\"microgVendor\":\"app.morphe\"}")))
+        assertFalse(BillingModuleScope.isEligibleConfig(config("{\"useManager\":true,\"useMicroG\":true,\"microgVendor\":\"app.revanced\"}")))
         assertFalse(BillingModuleScope.isEligibleConfig(config("{\"useManager\":false,\"useMicroG\":true}")))
         assertFalse(BillingModuleScope.isEligibleConfig(config("{\"useManager\":true,\"useMicroG\":false}")))
         assertFalse(BillingModuleScope.isEligibleConfig(config("{}")))

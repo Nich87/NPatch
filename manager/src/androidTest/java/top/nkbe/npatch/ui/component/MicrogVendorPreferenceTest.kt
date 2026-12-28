@@ -23,7 +23,7 @@ class MicrogVendorPreferenceTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun customSelectionOpensEditorAndKeepsItOpenForPresetText() {
-        var vendor by mutableStateOf("app.revanced")
+        var vendor by mutableStateOf("app.morphe")
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
             LSPTheme(isDarkTheme = true) {
@@ -35,7 +35,7 @@ class MicrogVendorPreferenceTest {
         compose.onNodeWithText(compose.activity.getString(R.string.patch_microg_vendor_custom)).performClick()
         compose.onNode(hasSetTextAction()).assertIsDisplayed().performTextReplacement("test.vendor")
         compose.runOnIdle { assertEquals("test.vendor", vendor) }
-        compose.onNode(hasSetTextAction()).performTextReplacement("app.revanced")
+        compose.onNode(hasSetTextAction()).performTextReplacement("app.morphe")
         compose.onNode(hasSetTextAction()).assertIsDisplayed()
         restoration.emulateSavedInstanceStateRestore()
         compose.onNode(hasSetTextAction()).assertIsDisplayed()

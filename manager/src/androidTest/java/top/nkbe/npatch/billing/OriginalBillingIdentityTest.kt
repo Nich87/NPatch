@@ -67,7 +67,7 @@ class OriginalBillingIdentityTest {
 
     @Test fun renamedPackageWithoutMicrogUsesExplicitOriginalConfiguration() {
         val metadata = metadata(RENAMED, useMicrog = false)
-        metadata.remove("app.revanced.android.gms.SPOOFED_PACKAGE_NAME")
+        metadata.remove("app.morphe.android.gms.SPOOFED_PACKAGE_NAME")
         assertEquals(PACKAGE, OriginalBillingIdentity.originalPackageName(metadata, RENAMED))
     }
 
@@ -90,10 +90,10 @@ class OriginalBillingIdentityTest {
         assertArrayEquals(cert, OriginalBillingIdentity.certificate(
             metadata(RENAMED, originalPackage = null, cert = cert), RENAMED))
         assertNull(OriginalBillingIdentity.certificate(metadata, "example.unrelated"))
-        metadata.putString("app.revanced.android.gms.SPOOFED_PACKAGE_NAME", "example.unrelated")
+        metadata.putString("app.morphe.android.gms.SPOOFED_PACKAGE_NAME", "example.unrelated")
         assertNull(OriginalBillingIdentity.certificate(metadata, RENAMED))
-        metadata.putString("app.revanced.android.gms.SPOOFED_PACKAGE_NAME", PACKAGE)
-        metadata.putString("app.revanced.android.gms.SPOOFED_PACKAGE_SIGNATURE", "0".repeat(40))
+        metadata.putString("app.morphe.android.gms.SPOOFED_PACKAGE_NAME", PACKAGE)
+        metadata.putString("app.morphe.android.gms.SPOOFED_PACKAGE_SIGNATURE", "0".repeat(40))
         assertNull(OriginalBillingIdentity.certificate(metadata, RENAMED))
     }
 
@@ -105,8 +105,8 @@ class OriginalBillingIdentityTest {
         return Bundle().apply {
             putString("npatch", Base64.encodeToString(config.toString().toByteArray(), Base64.NO_WRAP))
             putString("fake-signature", hex)
-            putString("app.revanced.android.gms.SPOOFED_PACKAGE_NAME", PACKAGE)
-            putString("app.revanced.android.gms.SPOOFED_PACKAGE_SIGNATURE",
+            putString("app.morphe.android.gms.SPOOFED_PACKAGE_NAME", PACKAGE)
+            putString("app.morphe.android.gms.SPOOFED_PACKAGE_SIGNATURE",
                 MessageDigest.getInstance("SHA-1").digest(cert)
                     .joinToString("") { "%02x".format(it.toInt() and 255) })
         }

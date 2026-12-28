@@ -30,7 +30,8 @@ public class GmsRedirector {
 
     // 鎖定社群主流的 MicroG 套件名稱
     private static final String[] MICROG_PACKAGES = {
-            "app.revanced.android.gms",   // ReVanced GmsCore (推薦)
+            "app.morphe.android.gms",     // Morphe MicroG (推薦)
+            "app.revanced.android.gms",   // ReVanced GmsCore
             "org.microg.gms",             // Original MicroG
     };
 
@@ -76,7 +77,7 @@ public class GmsRedirector {
 
     private static String findInstalledMicroG(Context context) {
         PackageManager pm = context.getPackageManager();
-        // Vendor-specific package first (e.g. app.revanced.android.gms), then known community builds.
+        // Vendor-specific package first (e.g. app.morphe.android.gms), then known community builds.
         if (vendorPackage != null) {
             try {
                 pm.getPackageInfo(vendorPackage, 0);
@@ -99,7 +100,7 @@ public class GmsRedirector {
         return null;
     }
 
-    // Map standard location actions to vendor namespace (e.g. app.revanced.android.location).
+    // Map standard location actions to vendor namespace (e.g. app.morphe.android.location).
     private static final String LOCATION_ACTION_PREFIX = "com.google.android.location.";
 
     private static String vendorLocationAction(String action) {
@@ -153,7 +154,7 @@ public class GmsRedirector {
     }
 
     // C2DM intent action -> vendor-namespaced equivalent, derived from targetGms.
-    // Empty unless targetGms uses a vendor c2dm namespace (e.g. app.revanced.android.gms).
+    // Empty unless targetGms uses a vendor c2dm namespace (e.g. app.morphe.android.gms).
     private static String vendorC2dmPrefix = null;
     private static final Map<String, String> c2dmRedirectMap = new HashMap<>();
     private static final String[] C2DM_STANDARD_ACTIONS = {
@@ -165,7 +166,7 @@ public class GmsRedirector {
 
     /**
      * Derive the vendor c2dm action prefix from targetGms and populate c2dmRedirectMap.
-     * e.g. "app.revanced.android.gms" -> "app.revanced.android.c2dm".
+     * e.g. "app.morphe.android.gms" -> "app.morphe.android.c2dm".
      * For forks that use the standard c2dm actions (e.g. org.microg.gms), the prefix
      * stays null and the map stays empty (no redirect).
      */
@@ -310,7 +311,7 @@ public class GmsRedirector {
     }
 
     // Hook Intent.getAction to reverse-map only the incoming FCM RECEIVE action.
-    // A vendor microG-RE (e.g. ReVanced GmsCore) delivers push messages with the
+    // A vendor microG-RE (e.g. Morphe MicroG) delivers push messages with the
     // vendor-namespaced action "<vendor>.android.c2dm.intent.RECEIVE", but the
     // app's Firebase messaging code only recognizes the standard
     // "com.google.android.c2dm.intent.RECEIVE". This is a read-side shim only:

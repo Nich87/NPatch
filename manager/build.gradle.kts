@@ -46,7 +46,7 @@ kotlin {
 android {
     defaultConfig {
         applicationId = defaultManagerPackageName
-        manifestPlaceholders["basePackageName"] = "app.revanced"
+        manifestPlaceholders["basePackageName"] = "app.morphe"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild.cmake.abiFilters("armeabi-v7a", "x86")
         val managerSignatureAllowlist = (
@@ -163,7 +163,7 @@ androidComponents {
 }
 
 dependencies {
-    implementation("com.github.Nich87.MicroG-RE:vending-app:7.2.2-npatch2")
+    implementation("com.github.Nich87.MicroG-RE:vending-app:8.0.0-npatch1")
     implementation("com.android.tools.build:apksig:8.0.2")
     implementation("androidx.work:work-runtime-ktx:2.11.0")
     implementation("io.noties.markwon:core:4.6.2")
