@@ -53,6 +53,7 @@ object KnotUpdatePolicy {
 object KnotUpdateChecker {
     private val preferences get() = lspApp.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
+    @set:Synchronized
     var backgroundChecks: Boolean
         get() = preferences.getBoolean(KEY_BACKGROUND, true)
         set(value) {
@@ -72,9 +73,9 @@ object KnotUpdateChecker {
      */
     val openRequests = mutableOpenRequests.asStateFlow()
 
-    fun requestOpen() {
-        mutableOpenRequests.value = maxOf(SystemClock.elapsedRealtimeNanos(), mutableOpenRequests.value + 1)
-        KnotUpdateNotifications.dismiss(lspApp)
+    fun requestOpen(elapsedNanos: Long = SystemClock.elapsedRealtimeNanos()) {
+        // 実際に通知がタップされた場合は setAutoCancel(true) で消える。
+        mutableOpenRequests.value = maxOf(elapsedNanos, mutableOpenRequests.value + 1)
     }
 
     fun installedVersion(context: Context): String? = try {
@@ -84,6 +85,7 @@ object KnotUpdateChecker {
     }
 
     /** チャネルが変わると以前の通知履歴は比較に使えないため、通知済みの版を忘れる。 */
+    @Synchronized
     fun onPrereleaseChannelChanged() {
         preferences.edit().remove(KEY_NOTIFIED_VERSION).apply()
         KnotUpdateNotifications.dismiss(lspApp)
@@ -115,9 +117,9 @@ object KnotUpdateNotifications {
     fun dismiss(context: Context) = NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
 
     /** Knot が通知した版以上に更新、またはアンインストールされたら通知を消す。 */
-    fun dismissIfResolved(context: Context) {
+    fun dismissIfResolved(context: Context) = synchronized(KnotUpdateChecker) {
         val notified = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-            .getString(KEY_NOTIFIED_VERSION, null) ?: return
+            .getString(KEY_NOTIFIED_VERSION, null) ?: return@synchronized
         val installed = KnotUpdateChecker.installedVersion(context)?.let(KnotUpdatePolicy::normalizeVersion)
         if (installed == null || UpdatePolicy.compare(notified, installed)?.let { it <= 0 } != false) dismiss(context)
     }

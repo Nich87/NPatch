@@ -4,6 +4,7 @@ import top.nkbe.npatch.lspApp
 import top.nkbe.npatch.ui.util.delegateStateOf
 import top.nkbe.npatch.ui.util.getValue
 import top.nkbe.npatch.ui.util.setValue
+import top.nkbe.npatch.update.KnotUpdateChecker
 import java.io.File
 
 object Configs {
@@ -85,8 +86,14 @@ object Configs {
             null
         }
 
-    var includePrereleaseVersions by delegateStateOf(lspApp.prefs.getBoolean(PREFS_INCLUDE_PRERELEASE, false)) {
+    private var includePrereleases by delegateStateOf(lspApp.prefs.getBoolean(PREFS_INCLUDE_PRERELEASE, false)) {
         lspApp.prefs.edit().putBoolean(PREFS_INCLUDE_PRERELEASE, it).apply()
-        top.nkbe.npatch.update.KnotUpdateChecker.onPrereleaseChannelChanged()
+        KnotUpdateChecker.onPrereleaseChannelChanged()
     }
+
+    var includePrereleaseVersions: Boolean
+        get() = includePrereleases
+        set(value) {
+            synchronized(KnotUpdateChecker) { includePrereleases = value }
+        }
 }

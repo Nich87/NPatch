@@ -95,6 +95,32 @@ import top.nkbe.npatch.update.KnotUpdatePolicy
 import top.nkbe.npatch.util.LINE_PACKAGE_NAME
 import top.nkbe.npatch.util.formatLineVersionName
 
+internal class HomeKnotReleases {
+    var releases by mutableStateOf<List<KnotRelease>>(emptyList())
+        private set
+    var loading by mutableStateOf(true)
+        private set
+
+    suspend fun load(
+        fromNotification: Boolean,
+        refresh: Boolean,
+        cached: List<KnotRelease> = KnotReleaseLoader.cachedReleases,
+        fetch: suspend (Boolean) -> Result<List<KnotRelease>> = KnotReleaseLoader::fetchAllReleases,
+    ): Boolean {
+        // 通知の版より古い可能性があるため、通知から開いた場合は取得失敗時もキャッシュを表示しない。
+        releases = if (fromNotification) emptyList() else cached
+        loading = releases.isEmpty()
+        val result = fetch(fromNotification || refresh)
+        result.onSuccess { releases = it }
+        loading = false
+        return result.isSuccess
+    }
+}
+
+private fun currentKnotVersion() = NeoPackageManager.appList.firstOrNull {
+    it.app.packageName == KNOT_PACKAGE_NAME
+}?.versionName?.removePrefix("v")?.removePrefix("V")
+
 @Composable
 fun HomeScreen(
     navigator: Navigator,
@@ -104,25 +130,21 @@ fun HomeScreen(
     val lineApp = NeoPackageManager.appList.firstOrNull {
         it.app.packageName == LINE_PACKAGE_NAME
     }
-    val installedKnot = NeoPackageManager.appList.firstOrNull {
-        it.app.packageName == KNOT_PACKAGE_NAME
-    }
-    val installedKnotVersion = installedKnot?.versionName?.removePrefix("v")?.removePrefix("V")
+    val installedKnotVersion = currentKnotVersion()
     val appsLoaded = NeoPackageManager.appList.isNotEmpty()
     val shizukuReady = ShizukuApi.isReady
     val scope = rememberCoroutineScope()
     val snackbarHost = LocalSnackbarHost.current
     val errorUnknown = stringResource(R.string.error_unknown)
     var isIntentLaunched by rememberSaveable { mutableStateOf(false) }
-    var releases by remember { mutableStateOf<List<KnotRelease>>(emptyList()) }
-    var releasesLoading by remember { mutableStateOf(true) }
-    val displayedReleases = rememberDisplayedReleases(releases)
+    val knotOpenRequest = KnotUpdateChecker.openRequests.collectAsState().value
+    val knotReleases = remember(knotOpenRequest) { HomeKnotReleases() }
+    val displayedReleases = rememberDisplayedReleases(knotReleases.releases)
     // displayedReleases はプレリリース設定で絞り込み済み
     val knotUpdate = remember(displayedReleases, installedKnotVersion) {
         KnotUpdatePolicy.findUpdate(displayedReleases, installedKnotVersion, includePrereleases = true)
     }
     var refreshKey by remember { mutableStateOf(0) }
-    val knotOpenRequest by KnotUpdateChecker.openRequests.collectAsState()
     var handledKnotOpenRequest by rememberSaveable { mutableLongStateOf(0L) }
     var showKnotUpdate by rememberSaveable { mutableStateOf(false) }
     var downloadingKnotRelease by remember { mutableStateOf<KnotRelease?>(null) }
@@ -162,16 +184,9 @@ fun HomeScreen(
         }
     }
 
-    // Knot の更新通知から開いた時は、TTL キャッシュを使わず最新のリリース一覧を取得する
-    LaunchedEffect(knotOpenRequest) {
-        if (knotOpenRequest > handledKnotOpenRequest) {
-            handledKnotOpenRequest = knotOpenRequest
-            showKnotUpdate = true
-            refreshKey++
-        }
-    }
-
-    LaunchedEffect(refreshKey) {
+    LaunchedEffect(refreshKey, knotOpenRequest) {
+        val fromNotification = knotOpenRequest > handledKnotOpenRequest
+        if (fromNotification) showKnotUpdate = false
         val activity = context as? Activity
         val launchIntent = activity?.intent
         if (!isIntentLaunched &&
@@ -193,20 +208,16 @@ fun HomeScreen(
                     NeoPackageManager.fetchAppList()
                 }
             }
-            val releaseJob = async {
-                // キャッシュがあればスケルトンを出さず即表示し、バックグラウンドで更新する
-                if (KnotReleaseLoader.cachedReleases.isNotEmpty()) {
-                    releases = KnotReleaseLoader.cachedReleases
-                } else {
-                    releasesLoading = true
-                }
-                // 初期表示は TTL キャッシュを利用、リフレッシュボタン押下時のみ強制更新
-                KnotReleaseLoader.fetchAllReleases(forceRefresh = refreshKey > 0)
-                    .onSuccess { releases = it }
-                releasesLoading = false
-            }
+            val releaseJob = async { knotReleases.load(fromNotification, refreshKey > 0) }
             appJob.await()
-            releaseJob.await()
+            val success = releaseJob.await()
+            if (fromNotification) {
+                handledKnotOpenRequest = knotOpenRequest
+                showKnotUpdate = success && KnotUpdatePolicy.findUpdate(
+                    knotReleases.releases, currentKnotVersion(), Configs.includePrereleaseVersions
+                ) != null
+                if (!success) snackbarHost.showSnackbar(context.getString(R.string.app_update_check_failed))
+            }
         }
     }
 
@@ -426,7 +437,7 @@ fun HomeScreen(
                     }
                 }
 
-                if (releasesLoading && displayedReleases.isEmpty()) {
+                if (knotReleases.loading && displayedReleases.isEmpty()) {
                     items(3) {
                         SkeletonReleaseItem()
                         Spacer(Modifier.height(16.dp))
