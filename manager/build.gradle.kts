@@ -162,8 +162,33 @@ androidComponents {
     }
 }
 
+val arsclibRaw = configurations.create("arsclibRaw") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+}
+
+// arsclib bundles desktop stub copies of Android framework classes (AttributeSet,
+// XmlResourceParser, org.xmlpull.v1.*). Keeping them on the program classpath causes
+// R8 full mode to obfuscate them and miscompile Compose vector loading (XmlPullParser)
+// into an unconditional NullPointerException. Strip them before compilation and R8.
+val stripArsclibFrameworkStubs = tasks.register<Jar>("stripArsclibFrameworkStubs") {
+    archiveFileName.set("arsclib-stripped.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("generated/arsclib"))
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+    from(arsclibRaw.elements.map { files -> files.map { zipTree(it.asFile) } }) {
+        exclude(
+            "META-INF/MANIFEST.MF",
+            "android/content/res/XmlResourceParser.class",
+            "android/util/AttributeSet.class",
+            "org/xmlpull/v1/**",
+        )
+    }
+}
+
 dependencies {
-    implementation("com.github.Nich87.MicroG-RE:vending-app:8.0.0-npatch1")
+    implementation("com.github.Nich87.MicroG-RE:vending-app:8.0.0-npatch2")
     implementation("com.android.tools.build:apksig:8.0.2")
     implementation("androidx.work:work-runtime-ktx:2.11.0")
     implementation("io.noties.markwon:core:4.6.2")
@@ -200,7 +225,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.3.2")
     implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:5.3.2")
     // Split APK merging (REAndroid) — merges base + config splits into a single APK
-    implementation("com.github.REAndroid:arsclib:a28c6fb2a7")
+    arsclibRaw("com.github.REAndroid:arsclib:a28c6fb2a7")
+    implementation(files(stripArsclibFrameworkStubs))
 
     implementation(npatch.rikka.shizuku.api)
     implementation(npatch.rikka.shizuku.provider)
