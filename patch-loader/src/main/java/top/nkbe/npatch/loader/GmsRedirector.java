@@ -2,6 +2,7 @@ package top.nkbe.npatch.loader;
 
 import android.accounts.AccountManager;
 import android.content.ComponentName;
+import android.content.ContentProviderClient;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
@@ -9,9 +10,11 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.net.Uri;
+import android.os.Bundle;
 import android.util.Log;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import top.nkbe.npatch.share.Constants;
@@ -35,12 +38,16 @@ public class GmsRedirector {
             "org.microg.gms",             // Original MicroG
     };
 
+    private static Context appContext = null;
     private static String targetGms = null;
+    private static String targetChimeraAuthority = null;
+    private static boolean realGmsAvailable = false;
     private static String originalSignature;
     private static String vendorPackage = null;
     private static String vendorBase = null;
 
     public static void activate(Context context, String origSig, String vendor, ClassLoader appClassLoader) {
+        appContext = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         originalSignature = origSig;
         if (vendor != null && !vendor.isEmpty()) {
             vendorPackage = vendor + ".android.gms";
@@ -53,6 +60,8 @@ public class GmsRedirector {
         }
 
         Log.i(TAG, "Activating GMS redirect: " + REAL_GMS + " -> " + targetGms);
+        targetChimeraAuthority = targetGms + ".chimera";
+        realGmsAvailable = !REAL_GMS.equals(targetGms) && isPackageInstalled(context, REAL_GMS);
         vendorBase = targetGms.endsWith(".android.gms")
                 ? targetGms.substring(0, targetGms.length() - ".android.gms".length())
                 : null;
@@ -73,6 +82,15 @@ public class GmsRedirector {
         hookPackageManagerGetPackageInfo(context);
 
         Log.i(TAG, "GMS redirect hooks installed");
+    }
+
+    private static boolean isPackageInstalled(Context context, String pkg) {
+        try {
+            context.getPackageManager().getPackageInfo(pkg, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
     }
 
     private static String findInstalledMicroG(Context context) {
@@ -110,24 +128,71 @@ public class GmsRedirector {
         return vendorBase + action.substring("com.google".length());
     }
 
-    private static final String DYNAMITE_MODULE_CLASS = REAL_GMS + ".dynamite.DynamiteModule";
+    private static final String CHIMERA_AUTHORITY = REAL_GMS + ".chimera";
+    private static final Uri REAL_CHIMERA_URI = Uri.parse("content://" + CHIMERA_AUTHORITY);
+    private static final String SERVICE_INTENT_CALL = "serviceIntentCall";
+    private static final String SERVICE_ACTION_KEY = "serviceActionBundleKey";
+    private static final String MODULE_INSTALL_ACTION =
+            REAL_GMS + ".chimera.container.moduleinstall.ModuleInstallService.START";
+    private static final String VISION_DEPENDENCY_ACTION =
+            REAL_GMS + ".vision.DEPENDENCY";
+    // Tracks whether the preceding chimera query targeted a real-GMS ML Kit/Vision module.
+    private static final ThreadLocal<Boolean> keepRealGmsLoader = new ThreadLocal<>();
+    private static final ThreadLocal<Boolean> bypassChimeraRedirect = new ThreadLocal<>();
 
-    private static boolean isCalledFromDynamiteModule() {
+    private static final String DYNAMITE_MODULE_CLASS = REAL_GMS + ".dynamite.DynamiteModule";
+    private static final String MAPS_PACKAGE_PREFIX = REAL_GMS + ".maps.";
+
+    private static boolean shouldRoutePackageContextToMicroG() {
+        boolean fromDynamite = false;
         for (StackTraceElement frame : new Throwable().getStackTrace()) {
-            if (DYNAMITE_MODULE_CLASS.equals(frame.getClassName())) return true;
+            String name = frame.getClassName();
+            if (name.startsWith(MAPS_PACKAGE_PREFIX)) return true;
+            if (DYNAMITE_MODULE_CLASS.equals(name)) fromDynamite = true;
         }
-        return false;
+        return fromDynamite && !Boolean.TRUE.equals(keepRealGmsLoader.get());
     }
 
-    // Route createPackageContext(REAL_GMS) from DynamiteModule to targetGms
-    // so that Dynamite modules are loaded via microG.
+    private static boolean isRealGmsOnlyAction(String action) {
+        return realGmsAvailable && (
+                MODULE_INSTALL_ACTION.equals(action)
+                        || VISION_DEPENDENCY_ACTION.equals(action)
+        );
+    }
+
+    private static boolean isRealGmsOnlyIntent(Intent intent) {
+        return intent != null && isRealGmsOnlyAction(intent.getAction());
+    }
+
+    private static void restoreRealGmsTarget(Intent intent) {
+        if (!isRealGmsOnlyIntent(intent)) return;
+        if (targetGms.equals(intent.getPackage())) {
+            intent.setPackage(REAL_GMS);
+        }
+        ComponentName cn = intent.getComponent();
+        if (cn != null && targetGms.equals(cn.getPackageName())) {
+            intent.setComponent(new ComponentName(REAL_GMS, cn.getClassName()));
+        }
+    }
+
+    private static boolean isRealGmsDynamiteModule(String moduleId) {
+        return moduleId != null && (
+                moduleId.startsWith("com.google.android.gms.vision.")
+                        || moduleId.startsWith("com.google.android.gms.mlkit")
+                        || moduleId.equals("com.google.android.gms.tflite_dynamite")
+                        || moduleId.startsWith("com.google.mlkit.dynamite.")
+        );
+    }
+
+    // Route createPackageContext(REAL_GMS) from DynamiteModule and Maps to targetGms
+    // so that modules load via microG unless explicitly pinned to real GMS.
     private static void hookCreatePackageContext() {
         XC_MethodHook hook = new XC_MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
                 if (param.args.length == 0 || !REAL_GMS.equals(param.args[0])) return;
-                if (!isCalledFromDynamiteModule()) return;
-                Log.d(TAG, "Routing Dynamite loader: " + REAL_GMS + " -> " + targetGms);
+                if (!shouldRoutePackageContextToMicroG()) return;
+                Log.d(TAG, "Routing package context: " + REAL_GMS + " -> " + targetGms);
                 param.args[0] = targetGms;
             }
         };
@@ -137,6 +202,39 @@ public class GmsRedirector {
             } catch (Throwable ignored) {
             }
         }
+    }
+
+    private static boolean isRealGmsChimeraConfigUri(Uri uri) {
+        List<String> segments = uri.getPathSegments();
+        if (segments.size() != 2 || !"api".equals(segments.get(0))) return false;
+        String version = segments.get(1);
+        int start = !version.isEmpty() && version.charAt(0) == '-' ? 1 : 0;
+        if (start >= version.length()) return false;
+        for (int i = start; i < version.length(); i++) {
+            char c = version.charAt(i);
+            if (c < '0' || c > '9') return false;
+        }
+        return true;
+    }
+
+    private static String redirectAuthority(Uri uri) {
+        if (uri == null) return null;
+        String authority = uri.getAuthority();
+        if (realGmsAvailable && CHIMERA_AUTHORITY.equals(authority)) {
+            if (isRealGmsChimeraConfigUri(uri)) {
+                return null;
+            }
+            String moduleId = uri.getLastPathSegment();
+            if (moduleId != null) {
+                if (isRealGmsDynamiteModule(moduleId)) {
+                    keepRealGmsLoader.set(true);
+                    Log.d(TAG, "Keeping real GMS chimera module: " + moduleId);
+                    return null;
+                }
+                keepRealGmsLoader.remove();
+            }
+        }
+        return redirectAuthority(authority);
     }
 
     private static String redirectAuthority(String authority) {
@@ -186,7 +284,7 @@ public class GmsRedirector {
 
     private static String redirectAction(String action) {
         if (action == null) return null;
-        if (isChooseAccountAction(action)) return null;
+        if (isChooseAccountAction(action) || isRealGmsOnlyAction(action)) return null;
         String redirected = c2dmRedirectMap.get(action);
         if (redirected != null) return redirected;
         String locationAction = vendorLocationAction(action);
@@ -275,6 +373,7 @@ public class GmsRedirector {
                         param.args[0] = null;
                         return;
                     }
+                    if (isRealGmsOnlyIntent(intent)) return;
                     String pkg = (String) param.args[0];
                     String redirected = redirectPackage(pkg);
                     if (redirected != null) param.args[0] = redirected;
@@ -302,7 +401,9 @@ public class GmsRedirector {
 
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
-                    routeChooseAccountToSystem((Intent) param.thisObject);
+                    Intent intent = (Intent) param.thisObject;
+                    routeChooseAccountToSystem(intent);
+                    restoreRealGmsTarget(intent);
                 }
             });
         } catch (Throwable t) {
@@ -341,6 +442,7 @@ public class GmsRedirector {
             XposedBridge.hookAllMethods(Intent.class, "setComponent", new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
+                    if (isRealGmsOnlyIntent((Intent) param.thisObject)) return;
                     ComponentName cn = (ComponentName) param.args[0];
                     if (cn != null) {
                         String redirected = redirectPackage(cn.getPackageName());
@@ -352,7 +454,9 @@ public class GmsRedirector {
 
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
-                    routeChooseAccountToSystem((Intent) param.thisObject);
+                    Intent intent = (Intent) param.thisObject;
+                    routeChooseAccountToSystem(intent);
+                    restoreRealGmsTarget(intent);
                 }
             });
         } catch (Throwable t) {
@@ -366,6 +470,7 @@ public class GmsRedirector {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     Intent intent = (Intent) param.thisObject;
+                    if (isRealGmsOnlyIntent(intent)) return;
                     ComponentName cn = intent.getComponent();
                     if (cn != null) {
                         String redirected = redirectPackage(cn.getPackageName());
@@ -397,6 +502,56 @@ public class GmsRedirector {
         }
     }
 
+    private static Bundle resolveViaRealChimera(String arg, Bundle extras) {
+        if (appContext == null) return null;
+        Boolean prev = bypassChimeraRedirect.get();
+        bypassChimeraRedirect.set(true);
+        ContentProviderClient client = null;
+        try {
+            client = appContext.getContentResolver().acquireUnstableContentProviderClient(REAL_CHIMERA_URI);
+            return client != null ? client.call(SERVICE_INTENT_CALL, arg, extras) : null;
+        } catch (Throwable t) {
+            Log.w(TAG, "Failed to call real GMS chimera", t);
+            return null;
+        } finally {
+            if (client != null) client.close();
+            if (prev == null) bypassChimeraRedirect.remove();
+            else bypassChimeraRedirect.set(prev);
+        }
+    }
+
+    // GmsClient resolves service intents via client.call("serviceIntentCall"),
+    // bypassing ContentResolver.call and the chimera URI path check.
+    private static void hookContentProviderClientCall() {
+        if (!realGmsAvailable) return;
+        try {
+            XposedBridge.hookAllMethods(ContentProviderClient.class, "call", new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (param.args.length != 3 && param.args.length != 4) return;
+                    if (Boolean.TRUE.equals(bypassChimeraRedirect.get())) return;
+                    int methodIdx = param.args.length == 4 ? 1 : 0;
+                    if (param.args.length == 4) {
+                        Object auth = param.args[0];
+                        if (!CHIMERA_AUTHORITY.equals(auth) && !targetChimeraAuthority.equals(auth)) return;
+                    }
+                    if (!SERVICE_INTENT_CALL.equals(param.args[methodIdx])) return;
+                    if (!(param.args[methodIdx + 2] instanceof Bundle)) return;
+                    Bundle extras = (Bundle) param.args[methodIdx + 2];
+                    String action = extras.getString(SERVICE_ACTION_KEY);
+                    if (!isRealGmsOnlyAction(action)) return;
+                    Bundle res = resolveViaRealChimera((String) param.args[methodIdx + 1], extras);
+                    if (res != null) {
+                        Log.d(TAG, "Resolved via real GMS chimera: " + action);
+                        param.setResult(res);
+                    }
+                }
+            });
+        } catch (Throwable t) {
+            Log.e(TAG, "Failed to hook ContentProviderClient.call", t);
+        }
+    }
+
     private static void hookContentResolverAcquire() {
         try {
             for (String method : new String[]{
@@ -407,9 +562,10 @@ public class GmsRedirector {
                     XposedBridge.hookAllMethods(ContentResolver.class, method, new XC_MethodHook() {
                         @Override
                         protected void beforeHookedMethod(MethodHookParam param) {
+                            if (Boolean.TRUE.equals(bypassChimeraRedirect.get())) return;
                             if (param.args[0] instanceof Uri) {
                                 Uri uri = (Uri) param.args[0];
-                                String newAuth = redirectAuthority(uri.getAuthority());
+                                String newAuth = redirectAuthority(uri);
                                 if (newAuth != null) {
                                     param.args[0] = uri.buildUpon().authority(newAuth).build();
                                 }
@@ -424,6 +580,8 @@ public class GmsRedirector {
                 } catch (Throwable ignored) {}
             }
 
+            hookContentProviderClientCall();
+
             // 攔截 ContentResolver.call，遇到 SecurityException 則自動重試
             try {
                 XposedBridge.hookAllMethods(ContentResolver.class, "call", new XC_MethodHook() {
@@ -432,7 +590,7 @@ public class GmsRedirector {
                         for (int i = 0; i < param.args.length; i++) {
                             if (param.args[i] instanceof Uri) {
                                 Uri uri = (Uri) param.args[i];
-                                String newAuth = redirectAuthority(uri.getAuthority());
+                                String newAuth = redirectAuthority(uri);
                                 if (newAuth != null) {
                                     param.args[i] = uri.buildUpon().authority(newAuth).build();
                                 }
